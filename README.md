@@ -2,16 +2,25 @@
 
 [![tests](https://github.com/raahimnawaz/workbench-copilot/actions/workflows/tests.yml/badge.svg)](https://github.com/raahimnawaz/workbench-copilot/actions/workflows/tests.yml)
 
-A voice-driven lab partner for the electronics bench. It looks at a breadboard through a camera, finds the miswired pin, fixes and flashes the firmware, and uses an SO-101 robot arm to pick up tools and put them away. Your hands stay on the bench.
+**A voice-controlled electronics lab assistant that sees the bench, debugs a circuit, fixes its firmware and moves tools with a robot arm.** It connects cameras, an ESP32 board, KiCad and an SO-101 arm through one agent.
+
+Muse Voice Transcribe hears each request and **Muse Spark 1.3** routes it to the right tool. **SAM 3.1** finds the wires and objects in the camera views, and code turns the wires into a netlist checked against the firmware. **Muse Wonder 1.0** writes the firmware fix, which must compile before it's staged and is flashed only once you approve. **Muse Spark Open** answers simple questions and works out how to add new parts to the KiCad schematic. On the Mac, **Llama 3.2 3B** checks fast arm commands, which skip the cloud only when it agrees with fixed rules, and Kokoro speaks the replies.
+
+The arm picks up and places known objects, such as a screwdriver, using its own inverse kinematics and safety checks.
 
 Built in ten days (Oct 26 – Nov 4, 2026) for the Meta Global AI Developer Hackathon, Indie track, Push the Frontier.
 
 ## What it does
 
-- **Debugs the wiring.** One photo of the breadboard becomes a netlist: AprilTags map the photo to millimetres, SAM 3.1 segments the jumpers, and code fits the hole grid and traces each wire to its holes. The netlist is checked against the firmware's `pins.h`, and the mismatch comes back as the wire, the hole and the line to change.
-- **Fixes the firmware.** A coding model writes the fix as a diff. It must apply and compile in a sandbox before it's staged, and it's flashed to the ESP32 only when you say "go".
-- **Moves things with the arm.** "Put my screwdriver in my cup": a second camera finds the screwdriver and the cup in the arm's frame, inverse kinematics plans every pose of the pick and the put before the first move, and the arm stands the screwdriver in the cup.
-- **Extends the circuit.** "Add my screen": a model wires a new part to free GPIOs and draws it into the KiCad schematic, which is kept only if KiCad's electrical rules check passes.
+| You say | What happens |
+|---|---|
+| **"My LED isn't on. Check my wiring against the firmware."** | One photo of the breadboard becomes a netlist. Code compares it with the firmware's `pins.h` and reports the wire, the hole and the line of code to change. |
+| **"Fix it."** | The fix is written as a diff, which must apply and compile in a sandbox. A failed one goes back once with the error. It's flashed to the ESP32 only when you say "go". |
+| **"Put my screwdriver in my cup."** | The desk camera finds both in the arm's frame. Every pose of the pick and the put is solved before the first move, and the arm refuses any plan it can't finish safely. |
+| **"Add my screen."** | The new part is wired to free GPIOs and drawn into a copy of the KiCad schematic, kept only if KiCad's electrical rules check passes. |
+| **"Copilot, stop."** | The arm holds where it is, even mid-move or while the co-pilot is talking, and waiting requests are dropped. |
+
+**Today's scope:** the demo board carries one signal wire, the reader needs flat pre-cut jumpers, and the arm handles objects whose sizes are in its config. It corrects the code to match the wiring; it doesn't rewire the board.
 
 ## The hard parts
 
