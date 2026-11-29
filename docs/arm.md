@@ -22,3 +22,7 @@ python scripts/register_arm.py --port /dev/cu.usbmodemXXXX touch       # motors 
 - The joint map is q = sign · (raw − 2047) · 2π / 4096, with every sign +1: lerobot-calibrate's L pose is the URDF's zero. `check_joint_map.py` repeats the hand test, so run it again after a recalibration or a servo swap. It only reads, and won't run with a motor on.
 - Keep to one program per serial port: LeRobot opens the port without locking it, so two would interleave their packets.
 - In the URDF the gripper approaches along its z-axis, and `config/robot.yaml` turns the tool frame so the approach is x and the tool point is the closed jaws' tips.
+
+## Kinematics
+
+The SO-101's chain is loaded from its URDF for forward kinematics. Inverse kinematics is damped least squares, which stays well behaved near singularities where a plain Jacobian inverse blows up, and solves for a five-number grasp frame: x, y, z, pitch and roll, with the tool point at the closed jaws' tips. Raw servo ticks map to the URDF's joint angles as q = (raw − 2047) · 2π / 4096, with every sign checked by hand on the arm. On 200 bench poses, IK and forward kinematics round-trip within 0.2 mm and 0.5°.

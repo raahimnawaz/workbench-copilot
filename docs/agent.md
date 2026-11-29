@@ -38,6 +38,18 @@ Once a request reaches Muse Spark, it decides what runs, and every other model s
 - Tool calls in one round run in parallel. Every model id and price lives in `config/models.yaml`.
 - **Budget stop:** every paid call checks tracked spend first. Nothing more goes out once it reaches `budget.limit_usd` ($140, just under the $150 credit), and the HUD warns once past `budget.warn_usd` ($100). Tracked spend lives in `.wbc/spend.json` and uses the estimated prices in `models.yaml`. Calls made elsewhere aren't counted, so keep the spend alert on the Meta Billing page as the backstop.
 
+## Built for latency
+
+The router is Muse Spark with every other model behind a tool. Over the build, the time spent waiting on models fell by about 90% and API cost by up to 75%. The changes behind that:
+
+- **The whole conversation in every call**, instead of chaining calls on a stored response id: a follow-up call went from 12–14 s to about 2 s.
+- **Bench facts gathered by code, up front.** Before the router's first call in a turn, code fetches `pins.h` and the board read in parallel, so the model doesn't spend a round asking for them. The board read is made once at start-up and kept for the session.
+- **Parallel work.** Tool calls in one round run together, and a request that asks for an arm move and something else runs both at once.
+- **Dead time hidden.** The coder's build sandbox is warmed at start-up, so a fix compiles in about 8 s instead of 14; the desk camera stays open, so a photo doesn't wait for it to settle; and the arm powers on while the photo is taken.
+- **Checks before anything happens.** A firmware diff must pass `git apply --check` and a PlatformIO build in a sandbox before it's staged. One that fails goes back to the coder once, with the error and the build log, inside the same call. The flash waits for "go".
+- **Sessions that survive.** Every turn is recorded and `--resume` picks the session up. A conversation that grows too long, or fails twice running, becomes a summary, and code never runs a tool twice across one. Turns the summary folds away come back when a request mentions them, ranked by BM25, a slow fade with age, and extra weight for turns that changed the bench.
+- **A budget guard.** Every paid call checks tracked spend first, and nothing goes out past the limit.
+
 ## The arm's fast path: rules, Llama and a Toolformer-style fine-tune
 
 A spoken arm command shouldn't wait on a cloud model. So arm commands take a hybrid path on this Mac (`wbc/agent/fast_arm.py`), where plain rules and a small local model each get a say, and the arm moves only when they agree:

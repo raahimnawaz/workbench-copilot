@@ -61,6 +61,7 @@ Each piece runs with the real models, and the arm, the cameras and the demo boar
 - **12 V servos.** The SO-101 runs on 7.4 V STS3215s. From the URDF's link masses, reaching all the way out with 50 g held takes about 1.06 N·m at the shoulder lift, around or past the 50% torque cap on these servos, so a move out there can end in a sag cut instead of being refused up front. The 12 V STS3215 has about half again the torque. All six servos change together, with a 12 V supply and a new calibration: the current ones must never see 12 V (the shoulder lift's limit is 8.0 V).
 - **Gravity-aware planning.** The same masses give each joint's gravity torque in any pose. Calibrated against the servos' own load readings, they would refuse a pose a joint can't hold before anything moves, and aim each joint past its target by its predicted sag, so a move needs fewer re-aim rounds.
 - **Toolformer for every route.** After Meta's Toolformer, the local Llama learns from tool-call labels a model writes, kept only when the call runs, first for the fast path's arm commands, then for every route: whether a request needs a tool at all, which one, and when Spark Open can answer, replacing the word rules that pick a route today.
+- **A camera on the arm's wrist.** An eye-in-hand view for the last few centimetres, where the desk camera's 0.5 mm per pixel and a cup's height error add up. Hand-eye calibration (OpenCV's `calibrateHandEye`, from the same AprilTags) ties it to the gripper, metric depth from a single camera gives the distance to a thing, and visual servoing corrects the final approach. It also sees whether the jaws actually closed on the tool.
 - **V-JEPA 2.** Meta's video world model, in two steps. First, its encoder on the desk camera's clip of a grip, telling a held thing from closed jaws, which the servos can't. Then its action-conditioned planner, trained on recorded runs of this arm, for moves the IK can't plan, such as turning a thing over before a put.
 - **Skills it writes and keeps.** `add_part` saves what Spark Open works out about a part, but nothing reads it back yet: next it reuses a saved skill whose checks still pass. Then motion skills: a named routine of the arm's own moves, saved as data, every pose solved before it's saved and before each run.
 - **Reinforcement learning, in simulation and then on the arm.** The URDF already carries every link's mass and inertia, so the arm can be simulated (MuJoCo, say) and policies trained there for what the written skills do least well: grasping odd shapes, standing a thing in the cup, recovering from a slip. Randomizing the desk, the lighting and the masses in simulation [18] is what lets a policy carry over to the real arm, where it would fine-tune on real runs with the reward read from the desk camera (SAM finding the thing where it should be), every action still under the driver's speed and torque caps and its cuts.
@@ -77,6 +78,22 @@ The arm's algorithms are the standard ones, chosen because they fit a five-joint
 - **Learned grasps.** A depth camera and a grasp network such as Contact-GraspNet [25] or AnyGrasp propose grasps for any shape. *Worth it for unfamiliar things;* the things on this desk have measured sizes in the config.
 - **Compliance.** Impedance control [26] lets a joint give under contact. The STS3215s have no torque sensing, so the nearest version backs off on their current draw, once its units (register 69) are confirmed. *Worth it for contact tasks* such as the probe hold.
 - **Hybrid recall.** BM25 [11] beside embedding search, fused by reciprocal rank [27] and reranked, finds a turn by meaning as well as by its rare words. *Marginal at today's session sizes.*
+
+## Where each idea is used
+
+| Idea | Source | Used for |
+|---|---|---|
+| Learning tool use from self-written labels | Toolformer (Schick et al., NeurIPS 2023) | The local model's fine-tune, keeping a label only when its tool call runs on the recorded bench |
+| Low-rank adaptation | LoRA (Hu et al., ICLR 2022) | The fine-tune itself, on Llama 3.2 3B |
+| Promptable segmentation | Segment Anything (Kirillov et al., ICCV 2023), SAM 3 | Wires on the breadboard and things on the desk, from one noun phrase |
+| Fiducial markers | AprilTag (Olson, ICRA 2011) | Mapping each photo to millimetres and the desk to the arm's frame |
+| Damped least-squares IK | Nakamura & Hanafusa (1986) | The arm's inverse kinematics near singularities |
+| Minimum-jerk motion | Flash & Hogan (1985) | Quintic moves for every joint |
+| Cheap model first, large model as fallback | FrugalGPT (Chen et al., 2023), RouteLLM (Ong et al., 2024) | The arm's fast path, with the change that two independent checks must agree |
+| Parallel function calling | LLMCompiler (Kim et al., ICML 2024) | Running a round's tool calls together |
+| Self-correction from feedback | Reflexion (Shinn et al., NeurIPS 2023) | One retry for a firmware diff, with the compiler's error |
+| Retrieval scoring | BM25, IDF, DCG's log discount; Generative Agents (Park et al., UIST 2023) | Recalling earlier turns and notes by rare words, age and importance |
+| Sharpness measure | Variance of the Laplacian (Pech-Pacheco et al., 2000) | Rejecting a blurred photo of the board |
 
 ## References
 
